@@ -252,12 +252,13 @@ const DEFAULT_CATS = [
   {id:'uni',name:'Universidad',color:'#3A9AA6'},
   {id:'otros',name:'Otros',color:'#7C8A85'}
 ];
-const DEFAULT_GOALS = [
-  {id:'g1',name:'Colchón para cuando acabe el contrato',kind:'ahorro',target:2000,deadline:'2027-07'},
-  {id:'g2',name:'Cartera de inversión',kind:'inversion',target:1050,deadline:'2027-07'}
-];
-const defaults = () => ({v:1,income:1500,rent:684,planSave:250,planInvest:100,saveInitial:0,invInitial:250,start:'2026-12',end:'2027-07',
-  cats:DEFAULT_CATS.map(c=>({...c})),goals:DEFAULT_GOALS.map(g=>({...g})),limits:{'2026-11':{alquiler:684}},invValue:null,invValueDate:null});
+const defaults = () => {
+  const start = ymOf(todayISO()), end = addM(start, 8);
+  return {v:1,income:0,rent:0,planSave:0,planInvest:0,saveInitial:0,invInitial:0,start,end,
+    cats:DEFAULT_CATS.map(c=>({...c})),
+    goals:[{id:'g1',name:'Colchón de ahorro',kind:'ahorro',target:0,deadline:end},{id:'g2',name:'Cartera de inversión',kind:'inversion',target:0,deadline:end}],
+    limits:{},invValue:null,invValueDate:null};
+};
 function mergeCfg(d){
   const b = defaults(); if(!d || typeof d!=='object') return b;
   const n = (v,f) => (typeof v==='number' && isFinite(v)) ? v : f;
@@ -314,6 +315,7 @@ const store = {
       try {
         const raw = localStorage.getItem(LS_KEY);
         if (raw) { const d = JSON.parse(raw); cfg = mergeCfg(d.cfg); movs = (d.movs||[]).map(m=>cleanMov(m.id,m)).filter(Boolean); }
+        else showTab('aj');
         setStatus('En este iPhone','ok');
       } catch(e){ setStatus('Sin guardado','warn'); }
       renderAll();
@@ -419,7 +421,8 @@ function renderMes(){
     <div><div class="lbl">Disponible en ${esc(mLabel(month))}</div><div class="big">${eur(disp)}</div></div>
     <div class="row3"><div><span>Ingresado</span><b>${eur(s.ingreso)}</b></div><div><span>Gastado</span><b>${eur(s.gasto)}</b></div><div><span>Apartado</span><b>${eur(s.ahorro+s.inversion)}</b></div></div>
   </section>`;
-  if (!s.ingreso) h += `<button class="btn ghost" id="quick-income">Registrar el ingreso de ${eur(cfg.income)} de este mes</button>`;
+  if (!(cfg.income > 0)) h += `<section class="card"><h2>Empieza por tu plan</h2><p class="note" style="margin:0">Pon en Ajustes tu ingreso mensual, el alquiler, cuánto quieres ahorrar e invertir y tus metas. Todo se guarda solo en este iPhone.</p><button class="btn" data-goto="aj">Configurar plan</button></section>`;
+  else if (!s.ingreso) h += `<button class="btn ghost" id="quick-income">Registrar el ingreso de ${eur(cfg.income)} de este mes</button>`;
 
   h += `<section class="card"><div class="sec-h"><h2>Plan del mes</h2>${inPlan?'':`<span class="pill">Fuera del plan</span>`}</div>
     ${inPlan ? prog('Ahorro', s.ahorro, cfg.planSave, 'var(--save)', saveLeft>0 ? `Te faltan ${eur(saveLeft)} por apartar este mes` : 'Meta de ahorro del mes cumplida')
@@ -516,7 +519,8 @@ function renderMetas(){
     const color = g.kind==='inversion' ? 'var(--inv)' : 'var(--save)';
     const pct = g.target>0 ? Math.min(100, have/g.target*100) : 0;
     let sub;
-    if (left <= 0) sub = '<span class="t-good">Meta conseguida</span>';
+    if (!(g.target > 0)) sub = 'Ponle un objetivo en Ajustes';
+    else if (left <= 0) sub = '<span class="t-good">Meta conseguida</span>';
     else if (mDiff(nowYM, g.deadline) < 0) sub = `<span class="t-bad">Fecha pasada. Faltan ${eur(left)}</span>`;
     else sub = `Faltan ${eur(left)}: unos ${eur(Math.ceil(left/monthsLeft))} al mes hasta ${esc(mLabel(g.deadline))}`;
     h += `<div class="goal"><div class="goal-h"><div><b>${esc(g.name)}</b><div class="prog-sub">${g.kind==='inversion'?'Inversión':'Ahorro'} · ${esc(mLabel(g.deadline))}</div></div><span class="num" style="font-weight:600;white-space:nowrap">${Math.round(pct)} %</span></div>
